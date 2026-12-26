@@ -6,6 +6,7 @@ from trashcli.put.core.trash_result import TrashResult
 from trashcli.put.core.trashee import should_skipped_by_specs
 from trashcli.put.file_trasher import FileTrasher
 from trashcli.fslib.protocols.fs import Fs
+from trashcli.put.fs.missing_path import is_missing_path_error
 from trashcli.put.my_logger import MyLogger
 from trashcli.put.reporting.trash_put_reporter import TrashPutReporter
 from trashcli.put.user import User
@@ -50,14 +51,20 @@ class Trasher(SingleTrasher):
                 context.log_data)
             return TrashResult.Failure
 
-        if not self.fs.path_lexists(path):
-            if context.mode.can_ignore_not_existent_path():
-                return TrashResult.Success
-            else:
+        try:
+            self.fs.lstat(path)
+        except OSError as e:
+            if is_missing_path_error(e):
+                if context.mode.can_ignore_not_existent_path():
+                    return TrashResult.Success
                 self.logger.log_put(
                     self.reporter.unable_to_trash_file_non_existent(path),
                     context.log_data)
                 return TrashResult.Failure
+            self.logger.log_put(
+                self.reporter.unable_to_trash_file_non_existent(path),
+                context.log_data)
+            return TrashResult.Failure
 
         if context.mode.should_we_ask_to_the_user(self.fs.is_accessible(path)):
             reply = self.user.ask_user_about_deleting_file(context.program_name,

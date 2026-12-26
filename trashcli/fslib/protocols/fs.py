@@ -1,5 +1,6 @@
 import os
 from abc import abstractmethod
+from typing import Any
 from typing import List, Optional, Tuple, Iterable
 
 from trashcli.compat import Protocol
@@ -125,6 +126,10 @@ class Fs(Protocol):
 
     @abstractmethod
     def get_mod(self, path):  # type: (str) -> int
+        raise NotImplementedError
+
+    @abstractmethod
+    def lstat(self, path):  # type: (str) -> Any
         raise NotImplementedError
 
     @abstractmethod

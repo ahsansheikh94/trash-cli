@@ -226,10 +226,40 @@ class FakeFs(FakeVolumeOfFs, Fs, DirReaderFs, IsStickyDir, IsSymLink, RestoreFs)
 
     def get_mod(self, path):
         # like os.lstat(), it does not follow the last symlink
-        inode = self._lookup_or_enoent(path, follow_last_link=False)
+        inode = self.lstat(path)
         if inode.stickiness is Stickiness.sticky:
             return inode.mode | STICKY_BIT
         return inode.mode
+
+    def lstat(self, path):  # type: (str) -> INode
+        # like os.lstat(): does not follow the last symlink, and raises
+        # OSError instead of hiding permission problems behind a boolean
+        self._require_search_permission_to_stat(path)
+        try:
+            return self._lookup_or_enoent(path, follow_last_link=False)
+        except TypeError:
+            raise OSError(errno.ENOTDIR, "Not a directory", path)
+
+    def _require_search_permission_to_stat(self, path):
+        # walking to a path needs search (x) permission on every ancestor
+        # directory, including the parent of the last component
+        joined = os.path.normpath(self._join_cwd(path))
+        components = self._components_for(joined)
+        inode = self.root_inode
+        for component in components[:-1]:
+            if not isinstance(inode.entity, Directory):
+                return
+            if inode.mode & 0o100 == 0:
+                raise OSError(errno.EACCES, "Permission denied", path)
+            try:
+                inode = inode.directory().get_entry(component, joined, self)
+            except MyFileNotFoundError:
+                return
+            if isinstance(inode.entity, SymLink):
+                return
+        if components and isinstance(inode.entity, Directory):
+            if inode.mode & 0o100 == 0:
+                raise OSError(errno.EACCES, "Permission denied", path)
 
     def _lookup_or_enoent(self, path, follow_last_link):  # type: (...) -> INode
         try:

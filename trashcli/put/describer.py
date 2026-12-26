@@ -1,5 +1,7 @@
 import os
 
+from trashcli.put.fs.missing_path import is_missing_path_error
+
 
 class Describer:
     def __init__(self, fs):
@@ -16,8 +18,16 @@ class Describer:
          - "regular file"
          - "regular empty file"
          - "non existent"
+         - "not accessible"
          - "entry"
         """
+        try:
+            self.fs.lstat(path)
+        except OSError as e:
+            if is_missing_path_error(e):
+                return 'non existent'
+            return 'not accessible'
+
         if self.fs.is_symlink(path):
             return 'symbolic link'
         elif self.fs.path_isdir(path):

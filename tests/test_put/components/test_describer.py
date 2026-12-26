@@ -45,3 +45,15 @@ class TestDescriber:
     def test_name_for_non_existent_entries(self):
 
         assert "non existent" == self.describer.describe('non-existent')
+
+    def test_name_for_entries_in_an_unsearchable_directory(self):
+        self.fs.mkdir('locked')
+        self.fs.write_file('locked/file', 'contents')
+        self.fs.chmod('locked', 0o000)
+
+        assert "not accessible" == self.describer.describe('locked/file')
+
+    def test_name_for_a_path_under_a_regular_file(self):
+        self.fs.write_file('a-file', 'contents')
+
+        assert "non existent" == self.describer.describe('a-file/child')

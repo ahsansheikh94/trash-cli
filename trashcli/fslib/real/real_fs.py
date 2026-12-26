@@ -123,6 +123,9 @@ class RealFs(Fs):
     def get_mod(self, path):
         return stat.S_IMODE(os.lstat(path).st_mode)
 
+    def lstat(self, path):
+        return os.lstat(path)
+
     def listdir(self, path):
         return os.listdir(path)
 
